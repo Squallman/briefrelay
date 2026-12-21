@@ -26,6 +26,7 @@
 18. [Future roadmap](#18-future-roadmap)
 19. [Open architectural decisions](#19-open-architectural-decisions)
 20. [Prior work and third-party code](#20-prior-work-and-third-party-code)
+21. [Implementation status and deviations](#21-implementation-status-and-deviations)
 
 ---
 
@@ -815,3 +816,41 @@ flowchart LR
 - Experimental Python inspectors for WhatsApp and Viber, including a native Viber C++/Qt helper, showed that read-only local extraction is feasible on macOS. This includes read-only access to the live WhatsApp Desktop database. WAL-only message visibility has not yet been validated ([§7.2](#72-whatsapp-mvp)). They are **reference implementations only**. They are not integrated and not part of this repository.
 - No prototype code, runtime files, personal data or local databases are copied into this repository as part of the documentation work.
 - When code is imported or adapted later, its third-party license notices must be preserved (for example in `THIRD_PARTY_NOTICES.md` and in file headers where required), and its license must be checked for compatibility first.
+
+## 21. Implementation status and deviations
+
+This section records what is implemented and where the implementation differs from the design above. Update it with every milestone.
+
+### 21.1 Foundation milestone (implemented)
+
+- **Modules:** `BriefRelayCore` (domain types, no dependencies), `BriefRelayPersistence` (GRDB), `BriefRelaySupervisor` (lifecycle), `BriefRelayApp` (menu bar UI, composition root), plus the test-only `BriefRelayTestSupport`.
+- **Domain:** `ProfileID`, `Profile`, `SourceID`, `Source`, `ConnectorType`, `StreamKey`, `SourceEventKey`, `SourceEvent`, `ContentLocator`, `Cursor`, `CheckpointScope`, `Checkpoint`, `CheckpointStatus`, `CollectionBatch`, `CommitResult`, `AnalysisPolicy`. `ContentLocator` and `Cursor` redact their descriptions.
+- **Storage:** `app.sqlite` (profile registry) and `Profiles/<uuid>/profile.sqlite` (WAL mode), in directories with `0700` permissions. Migrations: `v1_profiles` (registry), `v1_initial` (profile). A database written by a newer schema is refused (`schemaTooNew`).
+- **Transactional commit:** `EventReferenceStore.commit(_:)` validates the batch, inserts references with `ON CONFLICT DO NOTHING`, and upserts the checkpoint in one GRDB write transaction. It refuses paused checkpoints and stale base cursors.
+- **Lifecycle:** `ServiceSupervisor` runs startup steps 1–2 of §12.1 (load profiles and create the default Personal profile; open and validate each profile database). A failing profile does not stop the others.
+- **Tests:** 33 tests (Swift Testing), all using synthetic data and temporary directories. They cover profile isolation, deduplication, checkpoint atomicity (including injected mid-batch failures), paused or stale checkpoints, policy defaults, and supervisor lifecycle.
+
+### 21.2 Deviations from the design
+
+| # | Area | Design | Implementation | Reason / follow-up |
+|---|---|---|---|---|
+| 1 | Project format | Xcode app project (§4) | Swift package (`Package.swift`) plus `scripts/build-app.sh`, which wraps the executable into an ad-hoc-signed `.app` with `Support/Info.plist` | Xcode was not installed in the development environment, only the Command Line Tools. Xcode opens the package directly. An Xcode project is still needed for distribution signing, entitlements, hardened runtime, notarization, `SMAppService` login items and bundled helpers. |
+| 2 | Module set | Connectors, Analysis and Notify modules (§4) | Not created yet | Out of scope for this milestone. They will be added with their first implementation, not as empty targets. |
+| 3 | `ProfileRuntime` | Actor (§4) | `Sendable` struct holding the profile and its database | It has no mutable state yet. It becomes an actor once it owns workers. |
+| 4 | Scheduler and workers | Periodic workers, sleep/wake handling (§4, §14) | Not implemented. Pause and Resume only change service state. | There is nothing to schedule until connectors exist. |
+| 5 | Startup steps 3–8 | §12.1 | Not implemented | They depend on connectors, the AI provider and workers. |
+| 6 | Account and stream tables | `ACCOUNT`, `STREAM`, `STREAM_POLICY` entities (§13) | Streams are identified by composite keys `(source_id, account_id, stream_id)` on `source_event`, `checkpoint` and `analysis_policy`. Account-wide checkpoints store `stream_id = ''`. | Stream metadata (name, description, category, importance) arrives with the first connector. Stream IDs are validated as non-empty, so `''` cannot collide. |
+| 7 | `AnalysisPolicy` scope | Stream policy includes collection and notification policy (§9) | `AnalysisPolicy` holds analysis mode, context policy, external AI permission and instructions only | Collection and notification policies will be separate types when their consumers exist. The default is the most restrictive policy. |
+| 8 | Read-state history | `READ_STATE_OBSERVATION` (§13) | Current `read_state` column on `source_event` only | Observation history comes with read-state refresh (§8). |
+| 9 | `sync_gap`, `health_event` | Planned tables (§13) | Not created | They come with recovery handling (§6.2) and health monitoring (§14). |
+| 10 | Addition: profile binding | — | `profile_binding` singleton table: a profile database refuses to open under a different profile ID | Guards against misplaced or swapped database files (§5). |
+| 11 | Addition: optimistic checkpoint check | — | `CollectionBatch.baseCursor` must equal the stored cursor | Prevents a stale or concurrent collection pass from moving a checkpoint backwards. |
+| 12 | Test framework | Not specified | Swift Testing (`import Testing`) | XCTest is not available with the Command Line Tools. Swift Testing works with both Xcode and the Command Line Tools. |
+| 13 | Debug data directory | Not specified | `BRIEFRELAY_DATA_DIRECTORY` overrides the storage root in **debug builds only** | Local verification without touching real application data. Compiled out of release builds. |
+| 14 | Bundle identifier | Not specified | Placeholder `com.example.BriefRelay` | It must be replaced before distribution signing. Keychain service names (§5) will derive from the final identifier. |
+| 15 | Minimum macOS | Not specified | macOS 14 | Needed for `MenuBarExtra` with the Observation framework (`@Observable`). |
+
+### 21.3 Known limitations of the foundation
+
+- SQLite database files are created with the process umask (typically `0644`). They are protected by the `0700` parent directories. Tighter file modes can be added when the Xcode project and sandboxing decisions are made.
+- With the Command Line Tools toolchain, an incremental test build after a failed build once reported the Swift Testing macro plugin as missing; `swift package clean` resolved it.

@@ -21,6 +21,7 @@ These rules apply to every AI coding agent (and every human contributor) working
   - Connectors never depend on analysis or notification modules.
   - All profile, provider and destination restrictions go through the **Policy Engine**. Do not add ad-hoc checks elsewhere.
 - Model new sources as `SourceEvent` producers behind the `SourceConnector` protocol. Do not design around "chat messages" only.
+- Current module layout and known deviations from the architecture are listed in [ARCHITECTURE.md §21](ARCHITECTURE.md#21-implementation-status-and-deviations). Record any new deviation there.
 - Every repository, connector and policy API takes a **profile context**. Never introduce global state that mixes profiles.
 - Checkpoints must advance **in the same transaction** as the event references they cover.
 - At initial setup, start from the **current position**. Never add automatic historical import.
@@ -72,6 +73,18 @@ Use **fictional examples only**: example names like "Alice Example", domains lik
 Agents must not create commits or push unless the repository owner asks them to.
 
 ## 6. Testing requirements
+
+**Commands** (from the repository root):
+
+```sh
+swift build                 # build all modules
+swift test                  # run all tests (Swift Testing: use `import Testing`, not XCTest)
+scripts/build-app.sh        # build build/debug/BriefRelay.app for local launch checks
+```
+
+- When launching the app for verification, use a debug build with `BRIEFRELAY_DATA_DIRECTORY` pointing at a temporary directory, so real application data is not touched. Stop only the instance you started.
+- Shared fixtures live in `Tests/BriefRelayTestSupport` (`SyntheticData`, `withTemporaryStorage`). Use them instead of ad-hoc values.
+- If `swift test` reports that the `TestingMacros` plugin is missing after a failed build, run `swift package clean` and retry.
 
 - **Synthetic data only.** Fixtures are fictional and generated from committed SQL scripts or Swift builders. Do not commit binary databases; create them at test time in a temporary directory.
 - **Never run tests, scripts or tools against real communication databases, real accounts or real mailboxes** without explicit authorization from the repository owner for that specific run.
