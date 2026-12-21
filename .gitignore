@@ -1,0 +1,193 @@
+# BriefRelay .gitignore
+#
+# This repository is PUBLIC. This file reduces accidental commits but is NOT a
+# security boundary. Always review staged changes before committing
+# (see AGENTS.md, "Before every commit").
+
+# ---------------------------------------------------------------------------
+# macOS
+# ---------------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.DocumentRevisions-V100
+.TemporaryItems
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# ---------------------------------------------------------------------------
+# Xcode
+# ---------------------------------------------------------------------------
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+*.xcresult
+timeline.xctimeline
+playground.xcworkspace
+
+# ---------------------------------------------------------------------------
+# Swift Package Manager
+# ---------------------------------------------------------------------------
+# Package.resolved is intentionally NOT ignored: the app pins dependency versions.
+.build/
+.swiftpm/
+Packages/
+
+# ---------------------------------------------------------------------------
+# IntelliJ IDEA / JetBrains (local configuration)
+# ---------------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+cmake-build-*/
+
+# ---------------------------------------------------------------------------
+# Native helpers (C++/Qt) — generated binaries and build directories
+# ---------------------------------------------------------------------------
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.pro.user
+*.pro.user.*
+*.qmake.stash
+.qmake.cache
+Makefile.Debug
+Makefile.Release
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CMakeUserPresets.json
+compile_commands.json
+helpers/**/bin/
+helpers/**/build*/
+tmp/
+temp/
+*.tmp
+
+# ---------------------------------------------------------------------------
+# Python tooling used around native helpers (virtualenvs, caches)
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+*.egg-info/
+
+# ---------------------------------------------------------------------------
+# Local environment files
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.local.xcconfig
+Secrets.xcconfig
+local.properties
+
+# ---------------------------------------------------------------------------
+# Credentials, keys, tokens and session files
+# ---------------------------------------------------------------------------
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+credentials*.json
+client_secret*.json
+token*.json
+*.token
+*.secret
+secrets/
+# Telegram / TDLib session and local state
+*.session
+*.session-journal
+*.binlog
+tdlib-data/
+td_database/
+
+# ---------------------------------------------------------------------------
+# Databases (SQLite runtime databases, copies of source databases, WAL/SHM)
+# Synthetic test fixtures must be generated from committed SQL/Swift sources,
+# not committed as binary databases.
+# ---------------------------------------------------------------------------
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*-wal
+*-shm
+*-journal
+
+# ---------------------------------------------------------------------------
+# Exports, runtime state, checkpoints, logs and diagnostics
+# ---------------------------------------------------------------------------
+*.jsonl
+*.jsonl.gz
+exports/
+runtime/
+state/
+checkpoints/
+*.checkpoint
+logs/
+*.log
+*.crash
+*.ips
+*.trace
+diagnostics/
+*.diag
+*.dump
+
+# ---------------------------------------------------------------------------
+# Local AI-agent configuration that may contain personal data
+# (shared, reviewed instructions such as AGENTS.md remain tracked)
+# ---------------------------------------------------------------------------
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
+*.local.md
+.aider*
+.cursor/
+.continue/
+.codex/
