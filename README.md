@@ -6,20 +6,20 @@ BriefRelay is a planned native macOS information intelligence hub. It collects i
 
 It exists to reduce information overload. BriefRelay is **not** a messaging app, a chatbot, a personal AI assistant or a permanent archive of your communications. It does not depend on any one messaging platform, AI provider or assistant.
 
-> **Status: pre-implementation.** This repository contains only design documentation. **No functionality is implemented yet.** Everything below describes planned behavior.
+> **Status: early foundation.** A minimal menu bar app, the core domain models and per-profile SQLite storage exist. **No connectors, analysis or notifications are implemented yet.** See [Current development status](#current-development-status).
 
 ## Planned capabilities
 
 | Capability | Status |
 |---|---|
-| Menu bar background app with start, stop and pause controls | Planned (MVP) |
+| Menu bar background app with start, stop and pause controls | **Foundation implemented** (controls change service state; no workers yet) |
 | Launch at login, only with explicit user consent | Planned (MVP) |
-| Profiles with isolated data, credentials and policies (Personal first) | Planned (MVP: Personal only) |
+| Profiles with isolated data, credentials and policies (Personal first) | **Storage isolation implemented** (default Personal profile, one database per profile); credentials and policy UI planned |
 | WhatsApp connector (local read-only database access) | Planned (MVP) |
 | Viber connector (read-only, through a native C++/Qt helper) | Planned (MVP) |
 | Telegram personal-account connector (TDLib/MTProto, read state left untouched) | Planned (MVP) |
 | Email connector (provider APIs such as Gmail API) | Planned (MVP) |
-| Incremental collection with per-stream checkpoints | Planned (MVP) |
+| Incremental collection with per-stream checkpoints | **Persistence implemented** (transactional event references and checkpoints); collection planned |
 | Read/unread state tracking without changing the source | Planned (MVP) |
 | Two-stage AI analysis (classification, then optional context) | Planned (MVP) |
 | Claude Code CLI as the first analysis provider (replaceable) | Planned (MVP) |
@@ -72,13 +72,41 @@ Third-party dependencies are proposals until their compatibility and licensing h
 - **Honest about external AI.** When an external AI provider analyzes messages, their content leaves your Mac. BriefRelay is therefore not "fully offline" or "fully private" while analysis is enabled.
 - **Known limitation:** summaries and notifications are point-in-time results. They may still contain information from messages that were later edited or deleted in the source app.
 
+## Current development status
+
+**Implemented (foundation milestone):**
+
+- Swift package with the `BriefRelayCore`, `BriefRelayPersistence`, `BriefRelaySupervisor` and `BriefRelayApp` modules.
+- Menu bar app (no Dock icon) showing service and profile status, with Pause, Resume, Stop, Start and Quit.
+- Domain models: `Profile`, `Source`, `SourceEvent`, `Checkpoint`, `CollectionBatch` and `AnalysisPolicy`.
+- GRDB storage with versioned migrations: a profile registry plus a separate database per profile, bound to that profile's ID.
+- Default Personal profile created on first launch.
+- Event references and checkpoints committed in one transaction, with deduplication.
+- Tests using synthetic data only.
+
+**Not implemented yet:** source connectors, scheduler and workers, Keychain access, Policy Engine, analysis, notifications, login item, health monitoring.
+
+### Build and run
+
+Requirements: macOS 14 or later and Swift 6 (Xcode, or the Command Line Tools).
+
+```sh
+swift test                       # run all tests
+scripts/build-app.sh             # build build/debug/BriefRelay.app (ad-hoc signed, local use only)
+open build/debug/BriefRelay.app  # launch; the app appears in the menu bar only
+```
+
+Data is stored in `~/Library/Application Support/BriefRelay`. In debug builds, the `BRIEFRELAY_DATA_DIRECTORY` environment variable points the app at another directory, for example `open --env BRIEFRELAY_DATA_DIRECTORY=/tmp/briefrelay-dev build/debug/BriefRelay.app`.
+
+You can also open `Package.swift` in Xcode. A dedicated Xcode project is planned (see [ARCHITECTURE.md §21](ARCHITECTURE.md#21-implementation-status-and-deviations)).
+
 ## Platform and distribution notes
 
 The first target is a personal MacBook, with a dedicated always-on Mac mini as a possible later target. Distribution will likely be a signed and notarized app (Developer ID). **Mac App Store distribution is not assumed:** sandboxing rules, reading other apps' local databases, running external executables (such as the Claude Code CLI) and loading third-party libraries are all likely to conflict with App Store requirements. See [ARCHITECTURE.md § Distribution constraints](ARCHITECTURE.md#15-distribution-and-platform-constraints).
 
 ## Roadmap
 
-1. **Foundation:** Xcode project, module skeleton, per-profile persistence, Keychain access, menu bar shell, supervisor and scheduler.
+1. **Foundation:** module skeleton, per-profile persistence, menu bar shell and supervisor *(done)*; Xcode project, Keychain access and scheduler *(next)*.
 2. **Collection:** `SourceEvent` model, checkpoints and the first connector (WhatsApp, read-only), tested with synthetic fixtures.
 3. **Analysis:** Claude Code provider, structured JSON validation, policy engine, two-stage analysis.
 4. **Delivery:** notification outbox, Telegram bot (with an allowlist of authorized users) and email delivery.
